@@ -1,47 +1,44 @@
-version: "3"
 
 services:
   mc:
     image: itzg/minecraft-server:java25
 
-    # needed with autostop
-    restart: no
+    # Needed with autostop
+    restart: "no"
     tty: true
     stdin_open: true
+
     ports:
       - "25565:25565"
+
     environment:
       EULA: "true"
 
       TYPE: CLEANROOM
-
       GENERIC_PACK: /pack.zip
 
-      ENABLE_ROLLING_LOGS: "true"
-      ROLLING_LOG_MAX_FILES: "5"
+      # Minecraft log rotation
+      GENERATE_LOG4J2_CONFIG: "true"
+      ROLLING_LOG_MAX_FILES: "10"
 
+      # Autostop: 8 hours
       ENABLE_AUTOSTOP: "true"
-      # 8 hours
-      AUTOSTOP_TIMEOUT_EST: 28800
-      AUTOSTOP_TIMEOUT_INIT: 28800
+      AUTOSTOP_TIMEOUT_EST: "28800"
+      AUTOSTOP_TIMEOUT_INIT: "28800"
+
       OVERRIDE_SERVER_PROPERTIES: "true"
 
-      # resource constraints
+      # Resource constraints
       MAX_PLAYERS: "10"
       MAX_MEMORY: "10G"
       VIEW_DISTANCE: "8"
-      # some large number - 10 minutes
       MAX_TICK_TIME: "600000"
 
-      # game preference
+      # Game preferences
       DIFFICULTY: "hard"
       LEVEL: "world-data"
       ENABLE_COMMAND_BLOCK: "true"
       ENABLE_WHITELIST: "false"
-        # gamerule mobGriefing false DISABLED BY MOD
-        # other game rules also disabled by mod by default
-        # gamerule commandBlockOutput false
-        # gamerule logAdminCommands false
 
     depends_on:
       restore-backup:
@@ -51,29 +48,52 @@ services:
       - ./data:/data
       - ./pack.zip:/pack.zip:ro
 
+    # Docker container log retention
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   restore-backup:
     image: itzg/mc-backup
-    restart: no
+    restart: "no"
     entrypoint: restore-tar-backup
+
     volumes:
       - ./data:/data
       - ./data_backup:/backups:ro
 
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   backups:
     image: itzg/mc-backup
+
     depends_on:
       mc:
         condition: service_healthy
+
     environment:
       RCON_HOST: mc
       # since this service waits for mc to be healthy, no initial delay is needed
-      INITIAL_DELAY: 0
+      INITIAL_DELAY: "0"
       BACKUP_INTERVAL: "1d"
-      PRUNE_BACKUPS_DAYS: 7
-      PRUNE_BACKUPS_COUNT: 7
+      PRUNE_BACKUPS_DAYS: "7"
+      PRUNE_BACKUPS_COUNT: "7"
 
       TAR_COMPRESS_METHOD: "zstd"
       ZSTD_PARAMETERS: "-10 --long=25 --single-thread"
+
     volumes:
       - ./data:/data:ro
       - ./data_backup:/backups
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
